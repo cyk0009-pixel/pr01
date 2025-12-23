@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>홍보 이미지 템플릿</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@700;900&family=Noto+Sans+KR:wght@300;400;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Noto Sans KR', sans-serif; background-color: #0F1113; color: #E2E8F0; }
+        .sidebar { background-color: #17191C; border-right: 1px solid #2D3135; }
+        .input-field { 
+            background: #23272B; border: 1px solid #3F444A; border-radius: 12px; 
+            padding: 14px; color: white; width: 100%; transition: 0.3s; font-size: 0.95rem;
+        }
+        .input-field:focus { border-color: #82927E; outline: none; background: #2A2F33; }
+        label { font-weight: 700; color: #94A3B8; font-size: 0.8rem; margin-bottom: 6px; display: block; }
+        .color-dot { width: 36px; height: 36px; border-radius: 50%; cursor: pointer; border: 3px solid transparent; transition: 0.3s; }
+        .color-dot.active { border-color: white; transform: scale(1.1); }
+        .emoji-btn { background: #23272B; border-radius: 10px; padding: 10px; font-size: 1.2rem; border: 1px solid #3F444A; }
+        #preview-area { flex: 1; display: flex; justify-content: center; align-items: center; padding: 30px; background: #000; overflow: hidden; }
+        canvas { max-width: 100%; max-height: 100%; box-shadow: 0 60px 120px rgba(0,0,0,1); background: white; }
+    </style>
+</head>
+<body class="h-screen flex flex-col lg:flex-row overflow-hidden">
+
+    <!-- 좌측 입력 영역 -->
+    <div class="sidebar w-full lg:w-[480px] p-8 overflow-y-auto flex flex-col h-full">
+        <header class="mb-6">
+            <h1 class="text-xl font-black text-white italic tracking-tighter">사회복지 홍보이미지 간단 생성기</h1>
+            <p class="text-gray-500 text-xs mt-1 uppercase tracking-widest">ⓒ 2025 S'wer Youngkyung Choi All rights reserved.</p>
+        </header>
+
+        <div class="flex-1 space-y-5">
+            <div>
+                <label>기관 고유 색상</label>
+                <div class="flex gap-3 mt-2">
+                    <div class="color-dot active" style="background: #82927E;" onclick="setTheme('#82927E', this)"></div>
+                    <div class="color-dot" style="background: #2C3E50;" onclick="setTheme('#2C3E50', this)"></div>
+                    <div class="color-dot" style="background: #A35D4D;" onclick="setTheme('#A35D4D', this)"></div>
+                    <div class="color-dot" style="background: #2980B9;" onclick="setTheme('#2980B9', this)"></div>
+                    <div class="color-dot" style="background: #111111;" onclick="setTheme('#111111', this)"></div>
+                </div>
+            </div>
+
+            <div>
+                <label>행사명</label>
+                <textarea id="title" class="input-field" rows="2" placeholder="행사 제목을 입력하세요 (엔터로 줄바꿈)" oninput="draw()"></textarea>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+                <div><label>일시</label><input type="text" id="date" class="input-field" placeholder="일시를 입력하세요" oninput="draw()"></div>
+                <div><label>장소</label><input type="text" id="place" class="input-field" placeholder="장소를 입력하세요" oninput="draw()"></div>
+            </div>
+
+            <div><label>대상</label><input type="text" id="target" class="input-field" placeholder="참여 대상을 입력하세요" oninput="draw()"></div>
+
+            <div>
+                <label>상세 홍보 내용 (줄바꿈 가능)</label>
+                <div class="flex flex-wrap gap-2 mb-3">
+                    <button class="emoji-btn" onclick="addEmoji('📢')">📢</button>
+                    <button class="emoji-btn" onclick="addEmoji('🎉')">🎉</button>
+                    <button class="emoji-btn" onclick="addEmoji('🎁')">🎁</button>
+                    <button class="emoji-btn" onclick="addEmoji('❤️')">❤️</button>
+                    <button class="emoji-btn" onclick="addEmoji('👵')">👵</button>
+                    <button class="emoji-btn" onclick="addEmoji('📍')">📍</button>
+                    <button class="emoji-btn" onclick="addEmoji('📞')">📞</button>
+                </div>
+                <textarea id="content" class="input-field" rows="3" placeholder="상세 내용을 입력하세요" oninput="draw()"></textarea>
+            </div>
+
+            <div>
+                <label>기관 로고 업로드</label>
+                <input type="file" id="logoUpload" accept="image/*" class="text-xs text-gray-500 file:bg-gray-700 file:text-white file:border-0 file:rounded-lg file:px-4 file:py-2 cursor-pointer" onchange="handleLogo(event)">
+            </div>
+        </div>
+
+        <div class="mt-8 pb-10">
+            <button onclick="downloadImage()" class="w-full bg-white text-black font-black py-4 rounded-xl shadow-2xl hover:bg-gray-100 transition-all active:scale-95">홍보물 다운로드</button>
+        </div>
+    </div>
+
+    <!-- 우측 미리보기 영역 -->
+    <div id="preview-area"><canvas id="posterCanvas" width="1200" height="1697"></canvas></div>
+
+    <script>
+        const canvas = document.getElementById('posterCanvas');
+        const ctx = canvas.getContext('2d');
+        let logoImg = null;
+        let currentTheme = "#82927E";
+
+        function setTheme(color, el) {
+            currentTheme = color;
+            document.querySelectorAll('.color-dot').forEach(dot => dot.classList.remove('active'));
+            el.classList.add('active');
+            draw();
+        }
+
+        function addEmoji(emoji) {
+            const textarea = document.getElementById('content');
+            textarea.value += emoji;
+            draw();
+        }
+
+        function handleLogo(event) {
+            const file = event.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    const img = new Image();
+                    img.onload = () => { logoImg = img; draw(); };
+                    img.src = e.target.result;
+                };
+                reader.readAsDataURL(file);
+            }
+        }
+
+        function drawRoundedRect(x, y, width, height, radius, color) {
+            ctx.beginPath();
+            ctx.moveTo(x + radius, y);
+            ctx.lineTo(x + width - radius, y);
+            ctx.quadraticCurveTo(x + width, y, x + width, y + radius);
+            ctx.lineTo(x + width, y + height - radius);
+            ctx.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+            ctx.lineTo(x + radius, y + height);
+            ctx.quadraticCurveTo(x, y + height, x, y + height - radius);
+            ctx.lineTo(x, y + radius);
+            ctx.quadraticCurveTo(x, y, x + radius, y);
+            ctx.closePath();
+            ctx.fillStyle = color; ctx.fill();
+        }
+
+        function drawMultiLineText(context, text, x, y, lineHeight, align = "center") {
+            const lines = text.split('\n');
+            context.textAlign = align;
+            lines.forEach((line, i) => {
+                context.fillText(line, x, y + (i * lineHeight));
+            });
+        }
+
+        function draw() {
+            const title = document.getElementById('title').value || "행사명을\n입력하세요";
+            const date = document.getElementById('date').value || "일시를 입력하세요";
+            const place = document.getElementById('place').value || "장소를 입력하세요";
+            const target = document.getElementById('target').value || "참여 대상을 입력하세요";
+            const content = document.getElementById('content').value || "📢 상세 내용을 여기에 입력하세요.\n엔터를 치면 자동으로 줄이 바뀝니다.";
+
+            // 1. 배경 및 프레임
+            ctx.fillStyle = "#FFFFFF"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.strokeStyle = currentTheme; ctx.lineWidth = 45; 
+            ctx.strokeRect(22.5, 22.5, canvas.width - 45, canvas.height - 45);
+
+            // 2. 제목 (포토샵 시안 위치 최적화)
+            ctx.textAlign = "center"; ctx.fillStyle = "#1A1A1A"; ctx.font = "900 100px 'Noto Serif KR'";
+            const titleY = 320;
+            drawMultiLineText(ctx, title, canvas.width/2, titleY, 125);
+
+            // 3. 정보 섹션 (시안대로 좌측으로 이동 수정)
+            const labelX = 160; // 시안에 맞춰 좌측으로 대폭 이동
+            const textX = 350;  // 텍스트 시작 위치
+            const infoBaseY = 700;
+            const rowGap = 160;
+
+            const drawInfoRow = (label, value, y) => {
+                drawRoundedRect(labelX, y - 55, 150, 85, 15, currentTheme);
+                ctx.textAlign = "center"; ctx.fillStyle = "#FFFFFF"; ctx.font = "bold 44px 'Noto Sans KR'";
+                ctx.fillText(label, labelX + 75, y + 10);
+                
+                ctx.textAlign = "left"; ctx.fillStyle = "#333333"; ctx.font = "500 56px 'Noto Sans KR'";
+                ctx.fillText(value, textX, y + 15);
+            };
+
+            drawInfoRow("일시", date, infoBaseY);
+            drawInfoRow("장소", place, infoBaseY + rowGap);
+            drawInfoRow("대상", target, infoBaseY + rowGap * 2);
+
+            // 4. 상세 내용 박스 (회색 배경)
+            const boxW = 900; const boxH = 250; const boxX = (canvas.width - boxW) / 2; const boxY = 1180;
+            drawRoundedRect(boxX, boxY, boxW, boxH, 30, "#F2F2F2");
+            ctx.textAlign = "center"; ctx.fillStyle = "#555555"; ctx.font = "500 38px 'Noto Sans KR'";
+            drawMultiLineText(ctx, content, canvas.width/2, boxY + 95, 65);
+
+            // 5. 로고 (최하단 고정)
+            if (logoImg) {
+                const maxW = 550; const maxH = 130;
+                let fW = logoImg.width; let fH = logoImg.height;
+                const ratio = Math.min(maxW / fW, maxH / fH, 1.0);
+                fW *= ratio; fH *= ratio;
+                ctx.drawImage(logoImg, (canvas.width - fW) / 2, 1480, fW, fH);
+            } else {
+                ctx.textAlign = "center"; ctx.fillStyle = "#BBBBBB"; ctx.font = "bold 28px 'Noto Sans KR'";
+                ctx.fillText("[ 기관 로고를 등록하세요 ]", canvas.width/2, 1550);
+            }
+        }
+
+        function downloadImage() {
+            const link = document.createElement('a');
+            link.download = `홍보물_${Date.now()}.png`;
+            link.href = canvas.toDataURL('image/png', 1.0);
+            link.click();
+        }
+        window.onload = draw;
+    </script>
+</body>
+</html>
